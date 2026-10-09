@@ -7,7 +7,7 @@ DEMO_FILE = ROOT / "examples" / "demo.html"
 
 def test_demo_action_updates_status():
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = p.chromium.launch(executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe", headless=True)
         page = browser.new_page()
         page.goto(DEMO_FILE.resolve().as_uri())
         page.get_by_role("button", name="Run demo action").click()

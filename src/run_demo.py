@@ -35,7 +35,7 @@ def main():
 
     ARTIFACTS.mkdir(exist_ok=True)
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False)
+        browser = p.chromium.launch(executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe", headless=False)
         page = browser.new_page()
         page.goto(DEMO_FILE.resolve().as_uri())
         click_with_fallbacks(page)
