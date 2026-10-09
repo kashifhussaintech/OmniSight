@@ -1,0 +1,49 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+DEMO_FILE = ROOT / "examples" / "demo.html"
+ARTIFACTS = ROOT / "artifacts"
+
+
+def click_with_fallbacks(page):
+    # Try accessible, user-facing locator first; use a CSS fallback if needed.
+    strategies = [
+        ("role/name", lambda: page.get_by_role("button", name="Run demo action")),
+        ("current CSS selector", lambda: page.locator("#continue-action")),
+        ("older CSS selector", lambda: page.locator("#submit-button")),
+    ]
+
+    for strategy_name, locator_factory in strategies:
+        locator = locator_factory()
+        try:
+            if locator.count() > 0 and locator.first.is_visible():
+                locator.first.click(timeout=2000)
+                print(f"Action succeeded using strategy: {strategy_name}")
+                return strategy_name
+        except Exception as exc:
+            print(f"Strategy '{strategy_name}' did not work: {type(exc).__name__}")
+
+    ARTIFACTS.mkdir(exist_ok=True)
+    page.screenshot(path=str(ARTIFACTS / "failure.png"), full_page=True)
+    raise RuntimeError("No approved locator succeeded. Screenshot saved to artifacts/failure.png")
+
+
+def main():
+    if not DEMO_FILE.exists():
+        raise FileNotFoundError(f"Demo page not found: {DEMO_FILE}")
+
+    ARTIFACTS.mkdir(exist_ok=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=False)
+        page = browser.new_page()
+        page.goto(DEMO_FILE.resolve().as_uri())
+        click_with_fallbacks(page)
+        message = page.get_by_role("status").inner_text()
+        print(f"Observed page status: {message}")
+        page.screenshot(path=str(ARTIFACTS / "success.png"), full_page=True)
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()
