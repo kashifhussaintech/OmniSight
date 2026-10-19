@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 from src.outcome_verifier import verify_outcome
 from src.evidence_collector import collect_evidence
+from src.change_detector import detect_changes
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,6 +81,37 @@ def main():
                 json.dump(evidence, file, indent=4)
 
             print(f"Evidence saved to: {evidence_file}")
+
+            # Day 05: Detect UI changes
+            previous_evidence = {
+                "title": "OmniSight Previous Demo",
+                "viewport": {
+                    "width": 1280,
+                    "height": 720
+                },
+                "buttons": [
+                    {
+                        "text": "Submit",
+                        "label": "Submit Order"
+                    }
+                ]
+            }
+
+            changes = detect_changes(previous_evidence, evidence)
+
+            if changes:
+                print("UI changes detected:")
+                print(json.dumps(changes, indent=4))
+            else:
+                print("No UI changes detected.")
+
+            # Day 05: Export detected changes
+            changes_file = ARTIFACTS / "ui_changes.json"
+
+            with changes_file.open("w", encoding="utf-8") as file:
+                json.dump(changes, file, indent=4)
+
+            print(f"UI changes saved to: {changes_file}")
 
             # Execute browser action
             click_with_fallbacks(page)

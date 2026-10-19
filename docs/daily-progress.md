@@ -64,3 +64,36 @@ UI Evidence Collector v1
 ### Status
 Component implemented and tested.
 Git commit and GitHub push pending.
+
+## Day 05 — UI Change Detection Engine v1
+Date: October 20, 2026
+
+### Component
+UI Change Detection Engine v1
+
+### Implemented
+- Created src/change_detector.py.
+- Implemented comparison of two UI evidence snapshots.
+- Added detection of page title changes.
+- Added detection of viewport dimension changes.
+- Added detection of removed and newly added buttons.
+- Integrated change detection into src/run_demo.py.
+- Implemented JSON change report generation.
+- Saved detected changes to artifacts/ui_changes.json.
+- Created tests/test_change_detector.py with three automated tests.
+
+### Testing
+- Change Detection Engine tests: 3 PASSED
+- Complete automated test suite: 8 PASSED
+- Browser automation: PASSED
+- JSON change report generation: PASSED
+
+### Current Limitations
+- Change detection currently uses a sample previous snapshot.
+- Comparison against historical webpage versions is not yet implemented.
+- AI-based visual defect detection is not yet implemented.
+- Automated UI repair is not yet implemented.
+
+### Status
+Component implemented and tested.
+Git commit and GitHub push pending.
