@@ -1,5 +1,6 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
+from src.outcome_verifier import verify_outcome
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO_FILE = ROOT / "examples" / "demo.html"
@@ -40,10 +41,19 @@ def main():
         page.goto(DEMO_FILE.resolve().as_uri())
         click_with_fallbacks(page)
         message = page.get_by_role("status").inner_text()
+        expected = "Success: demo action completed."
+
         print(f"Observed page status: {message}")
+
+        if verify_outcome(message, expected):
+            print("Outcome verification: PASSED")
+        else:
+            raise RuntimeError(
+                f"Outcome verification FAILED. Expected: {expected}, Observed: {message}"
+            )
+
         page.screenshot(path=str(ARTIFACTS / "success.png"), full_page=True)
         browser.close()
-
 
 if __name__ == "__main__":
     main()
