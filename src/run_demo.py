@@ -6,6 +6,7 @@ from playwright.sync_api import sync_playwright
 from src.outcome_verifier import verify_outcome
 from src.evidence_collector import collect_evidence
 from src.change_detector import detect_changes
+from src.self_healing import find_element_with_fallbacks
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,37 +16,51 @@ ARTIFACTS = ROOT / "artifacts"
 
 def click_with_fallbacks(page):
     strategies = [
-        ("role/name", lambda: page.get_by_role("button", name="Run demo action")),
-        ("current CSS selector", lambda: page.locator("#continue-action")),
-        ("older CSS selector", lambda: page.locator("#submit-button")),
+        (
+            "primary CSS",
+            lambda p: p.locator("#submit-button")
+        ),
+        (
+            "accessible role/name",
+            lambda p: p.get_by_role(
+                "button",
+                name="Run demo action"
+            )
+        ),
+        (
+            "alternate CSS",
+            lambda p: p.locator("#continue-action")
+        ),
     ]
 
-    for strategy_name, locator_factory in strategies:
-        locator = locator_factory()
+    try:
+        result = find_element_with_fallbacks(page, strategies)
 
-        try:
-            if locator.count() > 0 and locator.first.is_visible():
-                locator.first.click(timeout=2000)
-                print(f"Action succeeded using strategy: {strategy_name}")
-                return strategy_name
+        result["locator"].click(timeout=2000)
 
-        except Exception as exc:
+        print(
+            f"Action succeeded using strategy: "
+            f"{result['strategy']}"
+        )
+
+        if result["healed"]:
             print(
-                f"Strategy '{strategy_name}' did not work: "
-                f"{type(exc).__name__}"
+                "Self-healing: SUCCESS - broken selector recovered"
             )
+        else:
+            print("Self-healing: Not required")
 
-    ARTIFACTS.mkdir(exist_ok=True)
+        return result["strategy"]
 
-    page.screenshot(
-        path=str(ARTIFACTS / "failure.png"),
-        full_page=True
-    )
+    except RuntimeError:
+        ARTIFACTS.mkdir(exist_ok=True)
 
-    raise RuntimeError(
-        "No approved locator succeeded. "
-        "Screenshot saved to artifacts/failure.png"
-    )
+        page.screenshot(
+            path=str(ARTIFACTS / "failure.png"),
+            full_page=True
+        )
+
+        raise
 
 
 def main():
@@ -77,7 +92,10 @@ def main():
             # Day 04: Export evidence to JSON
             evidence_file = ARTIFACTS / "page_evidence.json"
 
-            with evidence_file.open("w", encoding="utf-8") as file:
+            with evidence_file.open(
+                "w",
+                encoding="utf-8"
+            ) as file:
                 json.dump(evidence, file, indent=4)
 
             print(f"Evidence saved to: {evidence_file}")
@@ -97,7 +115,10 @@ def main():
                 ]
             }
 
-            changes = detect_changes(previous_evidence, evidence)
+            changes = detect_changes(
+                previous_evidence,
+                evidence
+            )
 
             if changes:
                 print("UI changes detected:")
@@ -108,16 +129,20 @@ def main():
             # Day 05: Export detected changes
             changes_file = ARTIFACTS / "ui_changes.json"
 
-            with changes_file.open("w", encoding="utf-8") as file:
+            with changes_file.open(
+                "w",
+                encoding="utf-8"
+            ) as file:
                 json.dump(changes, file, indent=4)
 
             print(f"UI changes saved to: {changes_file}")
 
-            # Execute browser action
+            # Day 06: Intelligent Locator Self-Healing
             click_with_fallbacks(page)
 
             # Day 03: Verify the outcome
             message = page.get_by_role("status").inner_text()
+
             expected = "Success: demo action completed."
 
             print(f"Observed page status: {message}")
@@ -127,7 +152,8 @@ def main():
             else:
                 raise RuntimeError(
                     f"Outcome verification FAILED. "
-                    f"Expected: {expected}, Observed: {message}"
+                    f"Expected: {expected}, "
+                    f"Observed: {message}"
                 )
 
             # Save screenshot

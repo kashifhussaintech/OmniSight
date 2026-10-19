@@ -97,3 +97,36 @@ UI Change Detection Engine v1
 ### Status
 Component implemented and tested.
 Git commit and GitHub push pending.
+
+## Day 06 — Intelligent Locator Self-Healing Engine v1
+Date: October 20, 2026
+
+### Component
+Rule-Based Locator Self-Healing Engine
+
+### Implemented
+- Created src/self_healing.py.
+- Developed reusable locator recovery functionality.
+- Implemented multiple locator strategies.
+- Added visibility and uniqueness validation.
+- Implemented automatic fallback when the primary CSS selector fails.
+- Added recovery status reporting.
+- Integrated the Self-Healing Engine into src/run_demo.py.
+- Preserved failure screenshot generation.
+- Created tests/test_self_healing.py with four automated tests.
+
+### Testing
+- Self-Healing Engine tests: 4 PASSED
+- Complete automated test suite: 12 PASSED
+- Browser automation: PASSED
+- Broken selector recovery: PASSED
+
+### Current Limitations
+- Recovery uses predefined fallback strategies.
+- AI-powered locator generation is not yet implemented.
+- Self-healing currently focuses on element identification.
+- Automated CSS repair is not yet implemented.
+
+### Status
+Component implemented and tested.
+Git commit and GitHub push pending.
