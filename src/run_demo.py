@@ -1,6 +1,11 @@
+import json
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
+
 from src.outcome_verifier import verify_outcome
+from src.evidence_collector import collect_evidence
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO_FILE = ROOT / "examples" / "demo.html"
@@ -8,7 +13,6 @@ ARTIFACTS = ROOT / "artifacts"
 
 
 def click_with_fallbacks(page):
-    # Try accessible, user-facing locator first; use a CSS fallback if needed.
     strategies = [
         ("role/name", lambda: page.get_by_role("button", name="Run demo action")),
         ("current CSS selector", lambda: page.locator("#continue-action")),
@@ -17,43 +21,92 @@ def click_with_fallbacks(page):
 
     for strategy_name, locator_factory in strategies:
         locator = locator_factory()
+
         try:
             if locator.count() > 0 and locator.first.is_visible():
                 locator.first.click(timeout=2000)
                 print(f"Action succeeded using strategy: {strategy_name}")
                 return strategy_name
+
         except Exception as exc:
-            print(f"Strategy '{strategy_name}' did not work: {type(exc).__name__}")
+            print(
+                f"Strategy '{strategy_name}' did not work: "
+                f"{type(exc).__name__}"
+            )
 
     ARTIFACTS.mkdir(exist_ok=True)
-    page.screenshot(path=str(ARTIFACTS / "failure.png"), full_page=True)
-    raise RuntimeError("No approved locator succeeded. Screenshot saved to artifacts/failure.png")
+
+    page.screenshot(
+        path=str(ARTIFACTS / "failure.png"),
+        full_page=True
+    )
+
+    raise RuntimeError(
+        "No approved locator succeeded. "
+        "Screenshot saved to artifacts/failure.png"
+    )
 
 
 def main():
     if not DEMO_FILE.exists():
-        raise FileNotFoundError(f"Demo page not found: {DEMO_FILE}")
+        raise FileNotFoundError(
+            f"Demo page not found: {DEMO_FILE}"
+        )
 
     ARTIFACTS.mkdir(exist_ok=True)
+
     with sync_playwright() as p:
-        browser = p.chromium.launch(executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe", headless=False)
-        page = browser.new_page()
-        page.goto(DEMO_FILE.resolve().as_uri())
-        click_with_fallbacks(page)
-        message = page.get_by_role("status").inner_text()
-        expected = "Success: demo action completed."
+        browser = p.chromium.launch(
+            executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            headless=False
+        )
 
-        print(f"Observed page status: {message}")
+        try:
+            page = browser.new_page()
 
-        if verify_outcome(message, expected):
-            print("Outcome verification: PASSED")
-        else:
-            raise RuntimeError(
-                f"Outcome verification FAILED. Expected: {expected}, Observed: {message}"
+            page.goto(DEMO_FILE.resolve().as_uri())
+
+            # Day 04: Collect UI evidence
+            evidence = collect_evidence(page)
+
+            print(f"Page title: {evidence['title']}")
+            print(f"Viewport: {evidence['viewport']}")
+            print(f"Visible buttons: {len(evidence['buttons'])}")
+
+            # Day 04: Export evidence to JSON
+            evidence_file = ARTIFACTS / "page_evidence.json"
+
+            with evidence_file.open("w", encoding="utf-8") as file:
+                json.dump(evidence, file, indent=4)
+
+            print(f"Evidence saved to: {evidence_file}")
+
+            # Execute browser action
+            click_with_fallbacks(page)
+
+            # Day 03: Verify the outcome
+            message = page.get_by_role("status").inner_text()
+            expected = "Success: demo action completed."
+
+            print(f"Observed page status: {message}")
+
+            if verify_outcome(message, expected):
+                print("Outcome verification: PASSED")
+            else:
+                raise RuntimeError(
+                    f"Outcome verification FAILED. "
+                    f"Expected: {expected}, Observed: {message}"
+                )
+
+            # Save screenshot
+            page.screenshot(
+                path=str(ARTIFACTS / "success.png"),
+                full_page=True
             )
 
-        page.screenshot(path=str(ARTIFACTS / "success.png"), full_page=True)
-        browser.close()
+        finally:
+            browser.close()
+
 
 if __name__ == "__main__":
     main()

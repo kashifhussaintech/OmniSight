@@ -32,3 +32,35 @@
 * Component implemented and tested.
 * Git commit and GitHub push pending.
 
+## Day 04 — UI Evidence Collector v1
+Date: October 20, 2026
+
+### Component
+UI Evidence Collector v1
+
+### Implemented
+- Created src/evidence_collector.py.
+- Implemented automated webpage evidence collection using Playwright.
+- Added extraction of page URL and title.
+- Added browser viewport dimension collection.
+- Implemented visible button detection.
+- Collected button text and accessibility labels.
+- Integrated evidence collection into src/run_demo.py.
+- Implemented JSON evidence export.
+- Saved collected evidence to artifacts/page_evidence.json.
+
+### Testing
+- Evidence Collector automated test: PASSED
+- Browser automation: PASSED
+- JSON evidence generation: PASSED
+- JSON content verification: PASSED
+- Complete automated test suite: 5 PASSED
+
+### Current Limitations
+- Evidence collection currently focuses on webpage metadata and buttons.
+- Advanced visual analysis is not implemented.
+- Automated UI repair is not yet implemented.
+
+### Status
+Component implemented and tested.
+Git commit and GitHub push pending.
