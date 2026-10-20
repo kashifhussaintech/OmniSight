@@ -201,3 +201,18 @@ matching, evidence-based scoring, and safer recovery decisions.
 ### Status
 Implementation and automated testing completed.
 GitHub commit and push pending.
+## Day 09 — Live DOM Discovery and Independently Verified Recovery
+
+### Implemented (pending local verification and GitHub commit)
+- Discover supported interactive elements from the live document.
+- Derive role, accessible-name approximation, visibility, and enabled state from the DOM.
+- Restrict supplied candidate metadata to selector allowlisting; ignore caller-supplied role/name.
+- Reject low-confidence, hidden, disabled, wrong-role, and ambiguous matches.
+- Recheck selected identity before returning the locator; no automatic click.
+- Added seven browser tests for discovery and safety.
+
+### Limitations
+- DOM accessible-name approximation is not the complete W3C accessible-name algorithm.
+- Only the top-level document is scanned; frames and shadow DOM are not covered.
+- CSS paths may change if the DOM mutates; caller must verify immediately before action.
+- Browser tests must be run locally before claiming full regression success.

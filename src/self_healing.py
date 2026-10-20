@@ -1,3 +1,4 @@
+from src.dom_discovery import discover_candidates
 from src.recovery_logger import log_recovery
 from src.semantic_matcher import select_best_candidate
 
@@ -79,63 +80,36 @@ def find_element_with_fallbacks(
     )
 
 
-def find_element_semantically(
-    page,
-    expected,
-    candidates,
-    enable_logging=False
-):
+def find_element_semantically(page, expected, candidates=None, enable_logging=False):
+    """Recover from independently observed DOM data; never trust supplied labels.
+
+    `candidates` may restrict the selectors considered, but its role/name fields
+    are ignored. No click or other action is performed by this function.
     """
-    Recover an element using semantic candidate matching.
-
-    Candidate role and name metadata must come from
-    a trusted source. Live browser checks verify
-    selector uniqueness, visibility, and enabled state.
-    """
-
-    evaluated = []
-
-    for candidate in candidates:
-        selector = candidate.get("selector")
-
-        if not selector:
-            continue
-
-        try:
-            locator = page.locator(selector)
-
-            if locator.count() != 1:
-                continue
-
-            visible = locator.is_visible()
-            enabled = locator.is_enabled()
-
-            evaluated.append({
-                **candidate,
-                "visible": visible,
-                "enabled": enabled
-            })
-
-        except Exception:
-            continue
-
     try:
-        selection = select_best_candidate(
-            evaluated,
-            expected
-        )
+        observed = discover_candidates(page)
+        if candidates is not None:
+            selectors = {item.get("selector") for item in candidates if isinstance(item, dict)}
+            observed = [item for item in observed if item["selector"] in selectors]
 
+        evaluated = []
+        for candidate in observed:
+            locator = page.locator(candidate["selector"])
+            if locator.count() != 1 or not locator.is_visible() or not locator.is_enabled():
+                continue
+            evaluated.append({**candidate, "visible": True, "enabled": True})
+
+        selection = select_best_candidate(evaluated, expected)
         selected = selection["candidate"]
         locator = page.locator(selected["selector"])
+        if locator.count() != 1 or not locator.is_visible() or not locator.is_enabled():
+            raise RuntimeError("Semantic recovery failed: Selected element changed.")
 
-        if (
-            locator.count() != 1
-            or not locator.is_visible()
-            or not locator.is_enabled()
-        ):
-            raise RuntimeError(
-                "Semantic recovery failed: Selected element changed."
-            )
+        # Check current DOM-derived identity again before returning the locator.
+        refreshed = {item["selector"]: item for item in discover_candidates(page)}
+        current = refreshed.get(selected["selector"])
+        if current is None or current["role"] != selected["role"] or current["name"] != selected["name"]:
+            raise RuntimeError("Semantic recovery failed: Selected element identity changed.")
 
         result = {
             "locator": locator,
@@ -143,31 +117,20 @@ def find_element_semantically(
             "healed": True,
             "confidence": selection["score"],
             "explanation": selection["explanation"],
-            "selector": selected["selector"]
+            "selector": selected["selector"],
         }
-
         if enable_logging:
             log_recovery({
-                "event": "semantic_recovery",
-                "selected_strategy": "semantic",
-                "selector": selected["selector"],
-                "confidence": selection["score"],
-                "healed": True,
-                "status": "success",
-                "explanation": selection["explanation"]
+                "event": "semantic_recovery", "selected_strategy": "semantic",
+                "selector": selected["selector"], "confidence": selection["score"],
+                "healed": True, "status": "success", "explanation": selection["explanation"],
             })
-
         return result
-
     except RuntimeError as error:
         if enable_logging:
             log_recovery({
-                "event": "semantic_recovery",
-                "selected_strategy": None,
-                "confidence": None,
-                "healed": False,
-                "status": "failed",
-                "reason": str(error)
+                "event": "semantic_recovery", "selected_strategy": None,
+                "confidence": None, "healed": False, "status": "failed",
+                "reason": str(error),
             })
-
         raise
