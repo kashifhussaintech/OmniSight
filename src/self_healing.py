@@ -1,4 +1,5 @@
 from src.recovery_logger import log_recovery
+from src.semantic_matcher import select_best_candidate
 
 
 STRATEGY_CONFIDENCE = {
@@ -76,3 +77,97 @@ def find_element_with_fallbacks(
         "Self-healing failed: No unique visible element found "
         "above the confidence threshold."
     )
+
+
+def find_element_semantically(
+    page,
+    expected,
+    candidates,
+    enable_logging=False
+):
+    """
+    Recover an element using semantic candidate matching.
+
+    Candidate role and name metadata must come from
+    a trusted source. Live browser checks verify
+    selector uniqueness, visibility, and enabled state.
+    """
+
+    evaluated = []
+
+    for candidate in candidates:
+        selector = candidate.get("selector")
+
+        if not selector:
+            continue
+
+        try:
+            locator = page.locator(selector)
+
+            if locator.count() != 1:
+                continue
+
+            visible = locator.is_visible()
+            enabled = locator.is_enabled()
+
+            evaluated.append({
+                **candidate,
+                "visible": visible,
+                "enabled": enabled
+            })
+
+        except Exception:
+            continue
+
+    try:
+        selection = select_best_candidate(
+            evaluated,
+            expected
+        )
+
+        selected = selection["candidate"]
+        locator = page.locator(selected["selector"])
+
+        if (
+            locator.count() != 1
+            or not locator.is_visible()
+            or not locator.is_enabled()
+        ):
+            raise RuntimeError(
+                "Semantic recovery failed: Selected element changed."
+            )
+
+        result = {
+            "locator": locator,
+            "strategy": "semantic",
+            "healed": True,
+            "confidence": selection["score"],
+            "explanation": selection["explanation"],
+            "selector": selected["selector"]
+        }
+
+        if enable_logging:
+            log_recovery({
+                "event": "semantic_recovery",
+                "selected_strategy": "semantic",
+                "selector": selected["selector"],
+                "confidence": selection["score"],
+                "healed": True,
+                "status": "success",
+                "explanation": selection["explanation"]
+            })
+
+        return result
+
+    except RuntimeError as error:
+        if enable_logging:
+            log_recovery({
+                "event": "semantic_recovery",
+                "selected_strategy": None,
+                "confidence": None,
+                "healed": False,
+                "status": "failed",
+                "reason": str(error)
+            })
+
+        raise

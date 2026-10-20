@@ -165,3 +165,39 @@ locator filtering and recovery audit logging.
 ### Status
 Development and automated testing completed.
 GitHub commit and push pending.
+
+## Day 08 — Intelligent Semantic Locator Recovery
+
+### Objective
+Extend OmniSight's self-healing engine with semantic candidate
+matching, evidence-based scoring, and safer recovery decisions.
+
+### Completed
+- Implemented semantic candidate matching.
+- Added text normalization and similarity scoring.
+- Implemented role-based candidate verification.
+- Added visibility and enabled-state checks.
+- Implemented candidate ranking.
+- Added minimum semantic score thresholds.
+- Implemented ambiguity detection.
+- Added recovery explanations.
+- Integrated semantic recovery with the existing self-healing engine.
+- Preserved Day 07 fallback recovery functionality.
+- Integrated semantic recovery audit logging.
+- Added 16 automated tests.
+
+### Technical Limitations
+- Semantic scoring currently uses deterministic rules, not an AI model.
+- Candidate role and name metadata is supplied by the caller.
+- Independent DOM-derived semantic identity verification is future work.
+
+### Testing Results
+- Existing tests: 21 passed.
+- New Day 08 tests: 16 passed.
+- Total: 37 passed.
+- Execution time: 114.89 seconds.
+- Regression failures: 0.
+
+### Status
+Implementation and automated testing completed.
+GitHub commit and push pending.
