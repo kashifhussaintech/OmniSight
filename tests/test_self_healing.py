@@ -70,3 +70,115 @@ def test_missing_element_rejected(page):
 
     with pytest.raises(RuntimeError, match="Self-healing failed"):
         find_element_with_fallbacks(page, strategies)
+
+
+def test_primary_confidence_score(page):
+    page.set_content('<button id="submit-button">Submit Order</button>')
+
+    strategies = [
+        ("primary", lambda p: p.locator("#submit-button"))
+    ]
+
+    result = find_element_with_fallbacks(page, strategies)
+
+    assert result["confidence"] == 1.0
+    assert result["healed"] is False
+
+
+def test_fallback_confidence_score(page):
+    page.set_content('<button id="checkout-action">Submit Order</button>')
+
+    strategies = [
+        ("primary", lambda p: p.locator("#submit-button")),
+        ("fallback", lambda p: p.get_by_role("button", name="Submit Order"))
+    ]
+
+    result = find_element_with_fallbacks(page, strategies)
+
+    assert result["confidence"] == 0.90
+    assert result["healed"] is True
+
+
+def test_empty_strategies_rejected(page):
+    with pytest.raises(RuntimeError, match="No locator strategies provided"):
+        find_element_with_fallbacks(page, [])
+
+
+def test_low_confidence_locator_rejected(page):
+    page.set_content('<button>Submit Order</button>')
+
+    strategies = [
+        ("text", lambda p: p.get_by_role("button", name="Submit Order"))
+    ]
+
+    with pytest.raises(RuntimeError, match="confidence threshold"):
+        find_element_with_fallbacks(page, strategies)
+
+
+def test_high_confidence_fallback_accepted(page):
+    page.set_content('<button>Submit Order</button>')
+
+    strategies = [
+        ("primary", lambda p: p.locator("#missing-button")),
+        ("role", lambda p: p.get_by_role("button", name="Submit Order"))
+    ]
+
+    result = find_element_with_fallbacks(page, strategies)
+
+    assert result["strategy"] == "role"
+    assert result["confidence"] == 0.95
+    assert result["healed"] is True
+
+
+def test_successful_recovery_creates_log(page, monkeypatch):
+    recorded_events = []
+
+    monkeypatch.setattr(
+        "src.self_healing.log_recovery",
+        lambda event: recorded_events.append(event)
+    )
+
+    page.set_content('<button>Submit Order</button>')
+
+    strategies = [
+        ("primary", lambda p: p.locator("#missing-button")),
+        ("role", lambda p: p.get_by_role("button", name="Submit Order"))
+    ]
+
+    result = find_element_with_fallbacks(
+        page,
+        strategies,
+        enable_logging=True
+    )
+
+    assert result["healed"] is True
+    assert len(recorded_events) == 1
+    assert recorded_events[0]["status"] == "success"
+    assert recorded_events[0]["selected_strategy"] == "role"
+    assert recorded_events[0]["confidence"] == 0.95
+
+
+def test_failed_recovery_creates_log(page, monkeypatch):
+    recorded_events = []
+
+    monkeypatch.setattr(
+        "src.self_healing.log_recovery",
+        lambda event: recorded_events.append(event)
+    )
+
+    page.set_content("<h1>No checkout button</h1>")
+
+    strategies = [
+        ("primary", lambda p: p.locator("#missing-button"))
+    ]
+
+    with pytest.raises(RuntimeError, match="Self-healing failed"):
+        find_element_with_fallbacks(
+            page,
+            strategies,
+            enable_logging=True
+        )
+
+    assert len(recorded_events) == 1
+    assert recorded_events[0]["status"] == "failed"
+    assert recorded_events[0]["selected_strategy"] is None
