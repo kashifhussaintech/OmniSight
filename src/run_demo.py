@@ -2,8 +2,9 @@ import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
-
+from src.safe_repair import execute_safe_repair
 from src.outcome_verifier import verify_outcome
+
 from src.evidence_collector import collect_evidence
 from src.change_detector import detect_changes
 from src.self_healing import find_element_with_fallbacks
@@ -16,43 +17,43 @@ ARTIFACTS = ROOT / "artifacts"
 
 def click_with_fallbacks(page):
     strategies = [
+        ("primary ", lambda p: p.locator("#submit-button")),
         (
-            "primary CSS",
-            lambda p: p.locator("#submit-button")
-        ),
-        (
-            "accessible role/name",
+            "role",
             lambda p: p.get_by_role(
                 "button",
                 name="Run demo action"
             )
         ),
-        (
-            "alternate CSS",
-            lambda p: p.locator("#continue-action")
-        ),
+        ("fallback", lambda p: p.locator("#continue-action")),
     ]
 
+    expected = "Success: demo action completed."
+
     try:
-        result = find_element_with_fallbacks(page, strategies)
+        recovery = find_element_with_fallbacks(page, strategies)
 
-        result["locator"].click(timeout=2000)
-
-        print(
-            f"Action succeeded using strategy: "
-            f"{result['strategy']}"
+        result = execute_safe_repair(
+            recovery_result=recovery,
+            observe_outcome=lambda: page.get_by_role("status").inner_text(),
+            expected_outcome=expected,
         )
 
-        if result["healed"]:
-            print(
-                "Self-healing: SUCCESS - broken selector recovered"
+        if not result.accepted:
+            raise RuntimeError(
+                f"Safe repair rejected: {result.reason}"
             )
+
+        print(f"Action verified using strategy: {result.strategy}")
+
+        if result.healed:
+            print("Self-healing: SUCCESS - action and outcome verified")
         else:
             print("Self-healing: Not required")
 
-        return result["strategy"]
+        return result.strategy
 
-    except RuntimeError:
+    except Exception:
         ARTIFACTS.mkdir(exist_ok=True)
 
         page.screenshot(
