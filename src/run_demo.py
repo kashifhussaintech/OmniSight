@@ -1,4 +1,4 @@
-import json
+﻿import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -17,7 +17,7 @@ ARTIFACTS = ROOT / "artifacts"
 
 def click_with_fallbacks(page):
     strategies = [
-        ("primary ", lambda p: p.locator("#submit-button")),
+        ("primary", lambda p: p.locator("#submit-button")),
         (
             "role",
             lambda p: p.get_by_role(
