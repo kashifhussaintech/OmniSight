@@ -1,4 +1,8 @@
-﻿from fastapi import FastAPI
+from time import perf_counter
+
+from fastapi import FastAPI
+
+from src.run_history import metrics, recent_runs, save_run
 
 app = FastAPI(
     title="OmniSight API",
@@ -6,33 +10,42 @@ app = FastAPI(
     version="0.1.0"
 )
 
-
-@app.get("/api/health")
+@app.get('/api/health')
 def health_check():
-    return {
-        "status": "healthy",
-        "service": "OmniSight Backend"
-    }
+    return {'status': 'healthy', 'service': 'OmniSight Backend'}
 
-
-@app.get("/api/project")
+@app.get('/api/project')
 def project_info():
     return {
-        "name": "OmniSight",
-        "domain": "Multimodal AI & Autonomous RPA",
-        "features": [
-            "Browser Automation",
-            "Self-Healing Locators",
-            "DOM Discovery",
-            "Visual UI Testing",
-            "AI-Powered Analysis"
+        'name': 'OmniSight',
+        'domain': 'Multimodal AI & Autonomous RPA',
+        'features': [
+            'Browser Automation', 'Self-Healing Locators', 'DOM Discovery',
+            'Visual UI Testing', 'AI-Powered Analysis'
         ],
-        "version": "0.1.0"
+        'version': '0.1.0'
     }
 
-
-@app.post("/api/tests/run")
+@app.post('/api/tests/run')
 def run_automation_test():
     from src.browser_service import run_demo_test
 
-    return run_demo_test()
+    started = perf_counter()
+    try:
+        result = run_demo_test()
+    except Exception as exc:
+        duration = round(perf_counter() - started, 3)
+        save_run({'test': 'OmniSight Demo', 'status': 'error'}, duration, error=str(exc))
+        raise
+
+    duration = round(perf_counter() - started, 3)
+    run_id = save_run(result, duration)
+    return {**result, 'duration_seconds': duration, 'run_id': run_id, 'repaired': result.get('repaired')}
+
+@app.get('/api/history/runs')
+def get_run_history(limit: int = 30):
+    return recent_runs(limit)
+
+@app.get('/api/history/metrics')
+def get_run_metrics():
+    return metrics()

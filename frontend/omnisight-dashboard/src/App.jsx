@@ -21,12 +21,11 @@ const navigation = [
   { name: 'Settings', icon: Settings },
 ]
 
-const demoMetrics = [
-  { label: 'Total Tests', value: '128', icon: Activity },
-  { label: 'Passed', value: '116', icon: CheckCircle2 },
-  { label: 'Self-Healed', value: '9', icon: ShieldCheck },
-  { label: 'Failed', value: '3', icon: AlertTriangle },
-]
+const emptyMetrics = {
+  total: 0, passed: 0, failed: 0, errors: 0,
+  confirmed_repairs: 0, unknown_repairs: 0, pass_rate: 0,
+  average_duration: 0,
+}
 
 function App() {
   const [activePage, setActivePage] = useState('Overview')
@@ -35,6 +34,40 @@ function App() {
   const [testResult, setTestResult] = useState(null)
   const [testError, setTestError] = useState('')
   const [backendStatus, setBackendStatus] = useState('checking')
+  const [metrics, setMetrics] = useState(emptyMetrics)
+  const [history, setHistory] = useState([])
+  const [historyError, setHistoryError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    const refresh = async () => {
+      try {
+        const [m, h] = await Promise.all([
+          fetch('/api/history/metrics'), fetch('/api/history/runs'),
+        ])
+        if (!m.ok || !h.ok) throw new Error('History API unavailable')
+        const [metricData, historyData] = await Promise.all([m.json(), h.json()])
+        if (active) {
+          setMetrics(metricData)
+          setHistory(historyData)
+          setHistoryError('')
+        }
+      } catch (error) {
+        if (active) setHistoryError(error.message || 'History unavailable')
+      }
+    }
+    refresh()
+    const interval = setInterval(refresh, 10000)
+    return () => { active = false; clearInterval(interval) }
+  }, [refreshKey])
+
+  const liveMetrics = [
+    { label: 'Total Tests', value: metrics.total, icon: Activity },
+    { label: 'Passed', value: metrics.passed, icon: CheckCircle2 },
+    { label: 'Confirmed Repairs', value: metrics.confirmed_repairs, icon: ShieldCheck },
+    { label: 'Failed / Errors', value: metrics.failed + metrics.errors, icon: AlertTriangle },
+  ]
 
   useEffect(() => {
     const controller = new AbortController()
@@ -92,6 +125,7 @@ function App() {
 
       setTestResult(result)
       setBackendStatus('connected')
+      setRefreshKey((key) => key + 1)
     } catch (error) {
       setTestError(error.message || 'An unexpected error occurred')
       setBackendStatus('disconnected')
@@ -196,7 +230,7 @@ function App() {
         {/* Demo Metrics */}
 
         <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-4">
-          {demoMetrics.map(({ label, value, icon: Icon }) => (
+          {liveMetrics.map(({ label, value, icon: Icon }) => (
             <div
               key={label}
               className="rounded-2xl border border-slate-800 bg-slate-900 p-6"
@@ -217,11 +251,56 @@ function App() {
               </p>
 
               <p className="mt-3 text-xs text-slate-500">
-                Sample data — live metrics coming soon
+                Recorded executions from SQLite
               </p>
             </div>
           ))}
         </section>
+
+        {historyError && (
+          <p role="alert" className="mt-5 text-sm text-amber-400">
+            History unavailable: {historyError}
+          </p>
+        )}
+
+        {activePage === 'Run History' && (
+          <section className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-xl font-semibold">Recent Test Executions</h3>
+              <span className="text-sm text-slate-400">
+                Pass rate: {metrics.pass_rate}% · Avg: {metrics.average_duration}s
+              </span>
+            </div>
+            <p className="mb-4 text-xs text-slate-400">
+              Confirmed repairs: {metrics.confirmed_repairs}. Repair status unknown for {metrics.unknown_repairs} run(s).
+            </p>
+            {history.length === 0 ? (
+              <p className="text-slate-400">No recorded test runs yet. Run a test to begin.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead><tr className="border-b border-slate-700 text-slate-400">
+                    <th className="p-3">Test</th><th className="p-3">Status</th>
+                    <th className="p-3">Strategy</th><th className="p-3">Duration</th>
+                    <th className="p-3">Repair</th><th className="p-3">Time</th>
+                  </tr></thead>
+                  <tbody>{history.map((run) => (
+                    <tr key={run.id} className="border-b border-slate-800">
+                      <td className="p-3">{run.test_name}</td>
+                      <td className={`p-3 ${run.status === 'passed' ? 'text-emerald-400' : 'text-red-400'}`}>
+                        {run.status}
+                      </td>
+                      <td className="p-3">{run.strategy || '—'}</td>
+                      <td className="p-3">{run.duration_seconds}s</td>
+                      <td className="p-3">{run.repaired === null ? 'Unknown' : run.repaired ? 'Confirmed' : 'No'}</td>
+                      <td className="p-3">{new Date(run.created_at).toLocaleString()}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Test Runner + Self Healing */}
 
@@ -409,7 +488,7 @@ function App() {
 
             <p className="mt-5 text-xs text-slate-500">
               Test results are generated by the FastAPI +
-              Playwright backend. Run history is not yet persisted.
+              Playwright backend. Executions are saved to local SQLite history.
             </p>
           </div>
 
