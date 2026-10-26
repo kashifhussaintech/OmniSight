@@ -1,3 +1,4 @@
+import TestAnalytics from './TestAnalytics'
 import RunHistoryViewer from './RunHistoryViewer'
 import { useEffect, useState } from 'react'
 import {
@@ -19,6 +20,7 @@ const navigation = [
   { name: 'Test Runner', icon: Play },
   { name: 'Self-Healing', icon: ShieldCheck },
   { name: 'Run History', icon: History },
+  { name: 'Test Analytics', icon: Activity },
   { name: 'Settings', icon: Settings },
 ]
 
@@ -266,6 +268,10 @@ function App() {
 
         {activePage === 'Run History' && (
           <RunHistoryViewer refreshKey={refreshKey} />
+        )}
+
+        {activePage === 'Test Analytics' && (
+          <TestAnalytics />
         )}
 
                 {/* Test Runner + Self Healing */}

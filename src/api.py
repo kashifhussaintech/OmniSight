@@ -1,4 +1,5 @@
-﻿from time import perf_counter
+from src.analytics import execution_analytics
+from time import perf_counter
 
 from fastapi import FastAPI, HTTPException, Query
 
@@ -108,3 +109,10 @@ def get_run_details(run_id: int):
         )
 
     return run
+
+
+@app.get("/api/analytics/executions")
+def get_execution_analytics(
+    days: int = Query(default=30, ge=1, le=365),
+):
+    return execution_analytics(days=days)
