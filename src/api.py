@@ -1,3 +1,4 @@
+from src.failure_analysis import analyze_failure
 from src.analytics import execution_analytics
 from time import perf_counter
 
@@ -116,3 +117,27 @@ def get_execution_analytics(
     days: int = Query(default=30, ge=1, le=365),
 ):
     return execution_analytics(days=days)
+
+
+@app.get("/api/history/runs/{run_id}/analysis")
+def get_run_failure_analysis(run_id: int):
+    if run_id < 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Run ID must be positive",
+        )
+
+    run = get_run(run_id)
+
+    if run is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Test execution not found",
+        )
+
+    return {
+        "run_id": run_id,
+        "test_name": run["test_name"],
+        "status": run["status"],
+        "analysis": analyze_failure(run),
+    }

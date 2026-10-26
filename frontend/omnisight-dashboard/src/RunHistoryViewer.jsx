@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertTriangle, ChevronRight, History, Loader2, X } from 'lucide-react'
 
 const filters = ['all', 'passed', 'failed', 'error']
@@ -22,6 +22,135 @@ function DetailRow({ label, value }) {
       <p className="break-words text-sm text-slate-100">
         {displayValue(value)}
       </p>
+    </div>
+  )
+}
+
+
+function FailureAnalysisPanel({ runId }) {
+  const [analysis, setAnalysis] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function analyzeExecution() {
+    setLoading(true)
+    setError('')
+    setAnalysis(null)
+
+    try {
+      const response = await fetch(
+        `/api/history/runs/${runId}/analysis`
+      )
+
+      if (!response.ok) {
+        throw new Error(
+          `Failure analysis request failed: HTTP ${response.status}`
+        )
+      }
+
+      const result = await response.json()
+
+      if (!result.analysis) {
+        throw new Error('Invalid failure analysis response')
+      }
+
+      setAnalysis(result.analysis)
+    } catch (err) {
+      setError(err.message || 'Unable to analyze execution')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="mt-6 rounded-xl border border-cyan-500/30 bg-slate-900 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h5 className="text-lg font-semibold text-white">
+            Failure Analysis
+          </h5>
+          <p className="mt-1 text-sm text-slate-400">
+            Evidence-based diagnostics and repair recommendations.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={analyzeExecution}
+          disabled={loading}
+          className="rounded-lg bg-cyan-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-cyan-500 disabled:opacity-50"
+        >
+          {loading ? 'Analyzing...' : 'Analyze Execution'}
+        </button>
+      </div>
+
+      {error && (
+        <p role="alert" className="mt-4 text-sm text-red-400">
+          {error}
+        </p>
+      )}
+
+      {analysis && (
+        <div className="mt-5 space-y-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <DetailRow
+              label="Failure Category"
+              value={analysis.category.replaceAll('_', ' ')}
+            />
+            <DetailRow
+              label="Severity"
+              value={analysis.severity}
+            />
+            <DetailRow
+              label="Rule Confidence"
+              value={`${Math.round(analysis.confidence * 100)}%`}
+            />
+          </div>
+
+          <div className="rounded-lg bg-slate-950 p-4">
+            <p className="mb-2 text-sm font-semibold text-cyan-400">
+              Likely Cause
+            </p>
+            <p className="break-words text-sm text-slate-200">
+              {analysis.cause}
+            </p>
+          </div>
+
+          <div className="rounded-lg bg-slate-950 p-4">
+            <p className="mb-2 text-sm font-semibold text-emerald-400">
+              Recommended Action
+            </p>
+            <p className="break-words text-sm text-slate-200">
+              {analysis.recommendation}
+            </p>
+          </div>
+
+          {analysis.evidence?.length > 0 && (
+            <div className="rounded-lg bg-slate-950 p-4">
+              <p className="mb-3 text-sm font-semibold text-amber-400">
+                Supporting Evidence
+              </p>
+
+              <ul className="space-y-2">
+                {analysis.evidence.map((item, index) => (
+                  <li
+                    key={index}
+                    className="break-words text-sm text-slate-300"
+                  >
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <p className="text-xs text-slate-500">
+            Diagnostics are based on recorded execution evidence
+            and predefined rules. Recommendations require review
+            before applying changes.
+          </p>
+        </div>
+      )}
     </div>
   )
 }
@@ -274,6 +403,11 @@ export default function RunHistoryViewer({ refreshKey = 0 }) {
               value={selectedRun.observed}
             />
           </div>
+
+          <FailureAnalysisPanel
+            key={selectedRun.id}
+            runId={selectedRun.id}
+          />
 
           {selectedRun.error && (
             <div className="mt-5 rounded-lg border border-red-500/30 bg-red-500/10 p-4">
