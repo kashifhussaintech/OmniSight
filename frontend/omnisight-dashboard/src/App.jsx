@@ -1,3 +1,4 @@
+import RunHistoryViewer from './RunHistoryViewer'
 import { useEffect, useState } from 'react'
 import {
   Activity,
@@ -264,45 +265,10 @@ function App() {
         )}
 
         {activePage === 'Run History' && (
-          <section className="mt-8 rounded-2xl border border-slate-800 bg-slate-900 p-6">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-xl font-semibold">Recent Test Executions</h3>
-              <span className="text-sm text-slate-400">
-                Pass rate: {metrics.pass_rate}% · Avg: {metrics.average_duration}s
-              </span>
-            </div>
-            <p className="mb-4 text-xs text-slate-400">
-              Confirmed repairs: {metrics.confirmed_repairs}. Repair status unknown for {metrics.unknown_repairs} run(s).
-            </p>
-            {history.length === 0 ? (
-              <p className="text-slate-400">No recorded test runs yet. Run a test to begin.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead><tr className="border-b border-slate-700 text-slate-400">
-                    <th className="p-3">Test</th><th className="p-3">Status</th>
-                    <th className="p-3">Strategy</th><th className="p-3">Duration</th>
-                    <th className="p-3">Repair</th><th className="p-3">Time</th>
-                  </tr></thead>
-                  <tbody>{history.map((run) => (
-                    <tr key={run.id} className="border-b border-slate-800">
-                      <td className="p-3">{run.test_name}</td>
-                      <td className={`p-3 ${run.status === 'passed' ? 'text-emerald-400' : 'text-red-400'}`}>
-                        {run.status}
-                      </td>
-                      <td className="p-3">{run.strategy || '—'}</td>
-                      <td className="p-3">{run.duration_seconds}s</td>
-                      <td className="p-3">{run.repaired === null ? 'Unknown' : run.repaired ? 'Confirmed' : 'No'}</td>
-                      <td className="p-3">{new Date(run.created_at).toLocaleString()}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            )}
-          </section>
+          <RunHistoryViewer refreshKey={refreshKey} />
         )}
 
-        {/* Test Runner + Self Healing */}
+                {/* Test Runner + Self Healing */}
 
         <section className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-3">
 
