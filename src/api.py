@@ -1,3 +1,4 @@
+from src.recovery_recommender import recommend_recovery
 from src.failure_analysis import analyze_failure
 from src.analytics import execution_analytics
 from time import perf_counter
@@ -140,4 +141,32 @@ def get_run_failure_analysis(run_id: int):
         "test_name": run["test_name"],
         "status": run["status"],
         "analysis": analyze_failure(run),
+    }
+@app.get("/api/history/runs/{run_id}/recovery")
+def get_run_recovery_recommendation(run_id: int):
+    """Return failure analysis and safe recovery recommendations."""
+
+    if run_id < 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Run ID must be positive",
+        )
+
+    run = get_run(run_id)
+
+    if run is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Test execution not found",
+        )
+
+    analysis = analyze_failure(run)
+    recommendation = recommend_recovery(analysis)
+
+    return {
+        "run_id": run_id,
+        "test_name": run["test_name"],
+        "status": run["status"],
+        "analysis": analysis,
+        "recovery": recommendation,
     }
