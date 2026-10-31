@@ -170,3 +170,27 @@ def get_run_recovery_recommendation(run_id: int):
         "analysis": analysis,
         "recovery": recommendation,
     }
+@app.get("/api/history/runs/{run_id}/orchestration")
+def get_run_orchestration(run_id: int):
+    """Return the safe recovery orchestration decision for a test run."""
+
+    from src.recovery_orchestrator import orchestrate_recovery
+
+    if run_id < 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Run ID must be positive",
+        )
+
+    run = get_run(run_id)
+
+    if run is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Test execution not found",
+        )
+
+    return {
+        "run_id": run_id,
+        **orchestrate_recovery(run),
+    }
