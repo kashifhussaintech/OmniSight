@@ -1,9 +1,6 @@
-﻿from pathlib import Path
-
 from playwright.sync_api import sync_playwright
 
 from src.run_demo import DEMO_FILE, click_with_fallbacks
-from src.outcome_verifier import verify_outcome
 
 
 def run_demo_test():
@@ -17,19 +14,22 @@ def run_demo_test():
             page = browser.new_page()
             page.goto(DEMO_FILE.resolve().as_uri())
 
-            strategy = click_with_fallbacks(page)
+            recovery = click_with_fallbacks(page)
 
             expected = "Success: demo action completed."
             observed = page.get_by_role("status").inner_text()
 
-            passed = verify_outcome(observed, expected)
+            passed = observed == expected
 
             return {
                 "test": "OmniSight Demo",
                 "status": "passed" if passed else "failed",
-                "strategy": strategy,
+                "strategy": recovery["strategy"],
+                "healed": recovery["healed"],
+                "repair_verified": recovery["repair_verified"],
+                "repair_reason": recovery["reason"],
                 "expected": expected,
-                "observed": observed
+                "observed": observed,
             }
         finally:
             browser.close()

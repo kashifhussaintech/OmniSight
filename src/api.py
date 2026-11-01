@@ -74,7 +74,6 @@ def run_automation_test():
         **result,
         "duration_seconds": duration,
         "run_id": run_id,
-        "repaired": result.get("repaired"),
     }
 
 

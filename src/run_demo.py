@@ -1,4 +1,4 @@
-﻿import json
+import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -37,6 +37,7 @@ def click_with_fallbacks(page):
             recovery_result=recovery,
             observe_outcome=lambda: page.get_by_role("status").inner_text(),
             expected_outcome=expected,
+            authorized=True,
         )
 
         if not result.accepted:
@@ -51,7 +52,12 @@ def click_with_fallbacks(page):
         else:
             print("Self-healing: Not required")
 
-        return result.strategy
+        return {
+            "strategy": result.strategy,
+            "healed": result.healed,
+            "repair_verified": result.accepted,
+            "reason": result.reason,
+        }
 
     except Exception:
         ARTIFACTS.mkdir(exist_ok=True)
@@ -169,3 +175,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

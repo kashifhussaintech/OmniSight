@@ -1,4 +1,5 @@
-﻿import RecoveryRecommendations from './RecoveryRecommendations'
+﻿import RecoveryOrchestration from './RecoveryOrchestration'
+import RecoveryRecommendations from './RecoveryRecommendations'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ChevronRight, History, Loader2, X } from 'lucide-react'
 
@@ -407,6 +408,8 @@ export default function RunHistoryViewer({ refreshKey = 0 }) {
 
           <RecoveryRecommendations key={selectedRun.id} runId={selectedRun.id} />
 
+          <RecoveryOrchestration key={selectedRun.id} runId={selectedRun.id} />
+
           <FailureAnalysisPanel
             key={selectedRun.id}
             runId={selectedRun.id}
@@ -427,4 +430,5 @@ export default function RunHistoryViewer({ refreshKey = 0 }) {
     </section>
   )
 }
+
 
