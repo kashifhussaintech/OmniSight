@@ -69,3 +69,36 @@ def test_legacy_database_migration_preserves_existing_runs(tmp_path, monkeypatch
     assert existing_run["explanation"] is None
     assert existing_run["healed"] is None
     assert existing_run["repair_verified"] is None
+
+def test_confirmed_repairs_require_healing_and_verification(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        run_history,
+        "DB_PATH",
+        tmp_path / "history.sqlite3",
+    )
+
+    run_history.save_run(
+        {
+            "test": "Normal Test",
+            "status": "passed",
+            "healed": False,
+            "repair_verified": True,
+        },
+        1.0,
+    )
+
+    run_history.save_run(
+        {
+            "test": "Healed Test",
+            "status": "passed",
+            "healed": True,
+            "repair_verified": True,
+        },
+        1.5,
+    )
+
+    summary = run_history.metrics()
+
+    assert summary["confirmed_repairs"] == 1

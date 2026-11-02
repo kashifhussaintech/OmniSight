@@ -1,4 +1,4 @@
-﻿"""Persistent history for actual OmniSight demo test executions."""
+"""Persistent history for actual OmniSight demo test executions."""
 
 import sqlite3
 from contextlib import contextmanager
@@ -88,12 +88,12 @@ def save_run(result, duration_seconds, error=None):
     healed = result.get("healed")
     repair_verified = result.get("repair_verified")
 
-    # Keep the legacy repaired field aligned with verified repairs.
-    repaired = (
-        repair_verified
-        if repair_verified is not None
-        else result.get("repaired")
-    )
+    # A confirmed repair requires both locator healing and outcome verification.
+    if healed is not None and repair_verified is not None:
+        repaired = bool(healed) and bool(repair_verified)
+    else:
+        # Preserve legacy records that do not contain recovery evidence.
+        repaired = result.get("repaired")
 
     with connect() as conn:
         cursor = conn.execute("""
