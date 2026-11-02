@@ -3,6 +3,7 @@ import pytest
 from playwright.sync_api import sync_playwright
 from src.dom_discovery import discover_candidates
 from src.self_healing import find_element_semantically
+from src.safe_repair import execute_safe_repair
 
 
 @pytest.fixture
@@ -63,3 +64,42 @@ def test_selector_allowlist(page):
     candidates = discover_candidates(page)
     with pytest.raises(RuntimeError, match='below threshold'):
         find_element_semantically(page, {'role': 'button', 'name': 'Complete Purchase'}, [candidates[0]])
+
+
+def test_semantic_recovery_executes_verified_safe_repair(page):
+    page.set_content("""
+        <button id="updated-action" aria-label="Complete Purchase Order">
+            Proceed
+        </button>
+        <div role="status">Waiting for action.</div>
+
+        <script>
+            document.querySelector("#updated-action")
+                .addEventListener("click", () => {
+                    document.querySelector('[role="status"]').textContent =
+                        "Success: purchase completed.";
+                });
+        </script>
+    """)
+
+    original_locator = page.locator("#submit-button")
+    assert original_locator.count() == 0
+
+    recovery = find_element_semantically(
+        page,
+        {"role": "button", "name": "Complete Purchase Order"},
+    )
+
+    assert recovery["strategy"] == "semantic"
+    assert recovery["healed"] is True
+
+    result = execute_safe_repair(
+        recovery_result=recovery,
+        observe_outcome=lambda: page.get_by_role("status").inner_text(),
+        expected_outcome="Success: purchase completed.",
+        authorized=True,
+    )
+
+    assert result.accepted is True
+    assert result.strategy == "semantic"
+    assert result.healed is True
