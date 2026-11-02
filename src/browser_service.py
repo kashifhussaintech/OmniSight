@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+﻿from playwright.sync_api import sync_playwright
 
 from src.run_demo import DEMO_FILE, click_with_fallbacks
 
@@ -28,6 +28,8 @@ def run_demo_test():
                 "healed": recovery["healed"],
                 "repair_verified": recovery["repair_verified"],
                 "repair_reason": recovery["reason"],
+                "confidence": recovery.get("confidence"),
+                "explanation": recovery.get("explanation"),
                 "expected": expected,
                 "observed": observed,
             }

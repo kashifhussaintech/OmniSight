@@ -1,4 +1,5 @@
 ﻿"""Persistent history for actual OmniSight demo test executions."""
+
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -7,6 +8,14 @@ from pathlib import Path
 DB_PATH = Path(__file__).resolve().parents[1] / "artifacts" / "run_history.sqlite3"
 
 VALID_STATUSES = {"passed", "failed", "error"}
+
+RECOVERY_COLUMNS = {
+    "healed": "INTEGER",
+    "repair_verified": "INTEGER",
+    "confidence": "REAL",
+    "explanation": "TEXT",
+    "repair_reason": "TEXT",
+}
 
 
 @contextmanager
@@ -39,16 +48,33 @@ def initialize():
             )
         """)
 
+        existing_columns = {
+            row["name"]
+            for row in conn.execute(
+                "PRAGMA table_info(runs)"
+            ).fetchall()
+        }
+
+        for column, column_type in RECOVERY_COLUMNS.items():
+            if column not in existing_columns:
+                conn.execute(
+                    f"ALTER TABLE runs ADD COLUMN {column} {column_type}"
+                )
+
 
 def serialize_run(row):
     if row is None:
         return None
 
     data = dict(row)
-    data["repaired"] = (
-        None if data["repaired"] is None
-        else bool(data["repaired"])
-    )
+
+    for field in ("repaired", "healed", "repair_verified"):
+        if field in data:
+            data[field] = (
+                None if data[field] is None
+                else bool(data[field])
+            )
+
     return data
 
 
@@ -59,16 +85,35 @@ def save_run(result, duration_seconds, error=None):
     if status not in VALID_STATUSES:
         status = "error"
 
-    repaired = result.get("repaired")
+    healed = result.get("healed")
+    repair_verified = result.get("repair_verified")
+
+    # Keep the legacy repaired field aligned with verified repairs.
+    repaired = (
+        repair_verified
+        if repair_verified is not None
+        else result.get("repaired")
+    )
 
     with connect() as conn:
         cursor = conn.execute("""
             INSERT INTO runs (
-                test_name, status, strategy,
-                duration_seconds, repaired,
-                expected, observed, error, created_at
+                test_name,
+                status,
+                strategy,
+                duration_seconds,
+                repaired,
+                expected,
+                observed,
+                error,
+                created_at,
+                healed,
+                repair_verified,
+                confidence,
+                explanation,
+                repair_reason
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             str(result.get("test") or "OmniSight Demo"),
             status,
@@ -79,6 +124,11 @@ def save_run(result, duration_seconds, error=None):
             result.get("observed"),
             error,
             datetime.now(timezone.utc).isoformat(),
+            None if healed is None else int(bool(healed)),
+            None if repair_verified is None else int(bool(repair_verified)),
+            result.get("confidence"),
+            result.get("explanation"),
+            result.get("repair_reason", result.get("reason")),
         ))
 
         return cursor.lastrowid
