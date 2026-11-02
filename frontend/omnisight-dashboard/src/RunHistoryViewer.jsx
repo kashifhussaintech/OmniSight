@@ -1,4 +1,4 @@
-﻿import RecoveryOrchestration from './RecoveryOrchestration'
+import RecoveryOrchestration from './RecoveryOrchestration'
 import RecoveryRecommendations from './RecoveryRecommendations'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, ChevronRight, History, Loader2, X } from 'lucide-react'
@@ -406,6 +406,54 @@ export default function RunHistoryViewer({ refreshKey = 0 }) {
             />
           </div>
 
+          <div className="mt-6 rounded-xl border border-emerald-500/30 bg-slate-900 p-5">
+            <h5 className="text-lg font-semibold text-white">
+              Semantic Recovery Details
+            </h5>
+            <p className="mt-1 text-sm text-slate-400">
+              Actual recovery results recorded during browser execution.
+            </p>
+
+            <div className="mt-4 grid gap-x-8 md:grid-cols-2">
+              <DetailRow
+                label="Element Healed"
+                value={
+                  selectedRun.healed == null
+                    ? 'Unknown'
+                    : selectedRun.healed ? 'Yes' : 'No'
+                }
+              />
+              <DetailRow
+                label="Repair Verified"
+                value={
+                  selectedRun.repair_verified == null
+                    ? 'Unknown'
+                    : selectedRun.repair_verified ? 'Yes' : 'No'
+                }
+              />
+              <DetailRow
+                label="Recovery Confidence"
+                value={
+                  selectedRun.confidence == null
+                    ? 'Not available'
+                    : `${Math.round(selectedRun.confidence * 100)}%`
+                }
+              />
+              <DetailRow
+                label="Repair Reason"
+                value={selectedRun.repair_reason}
+              />
+            </div>
+
+            <div className="mt-4 rounded-lg bg-slate-950 p-4">
+              <p className="mb-2 text-sm font-semibold text-emerald-400">
+                Recovery Explanation
+              </p>
+              <p className="break-words text-sm text-slate-200">
+                {displayValue(selectedRun.explanation)}
+              </p>
+            </div>
+          </div>
           <RecoveryRecommendations key={selectedRun.id} runId={selectedRun.id} />
 
           <RecoveryOrchestration key={selectedRun.id} runId={selectedRun.id} />
