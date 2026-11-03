@@ -102,3 +102,64 @@ def test_confirmed_repairs_require_healing_and_verification(
     summary = run_history.metrics()
 
     assert summary["confirmed_repairs"] == 1
+
+def test_correlation_id_is_persisted(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        run_history,
+        "DB_PATH",
+        tmp_path / "correlation_history.sqlite3",
+    )
+
+    correlation_id = "execution-uuid-001"
+
+    run_id = run_history.save_run(
+        {
+            "test": "Correlated Test",
+            "status": "passed",
+            "correlation_id": correlation_id,
+        },
+        1.2,
+    )
+
+    saved = run_history.get_run(run_id)
+
+    assert saved["id"] == run_id
+    assert saved["correlation_id"] == correlation_id
+
+
+def test_legacy_database_migration_adds_correlation_id(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        run_history,
+        "DB_PATH",
+        tmp_path / "legacy_correlation.sqlite3",
+    )
+
+    with run_history.connect() as conn:
+        conn.execute("""
+            CREATE TABLE runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                test_name TEXT NOT NULL,
+                status TEXT NOT NULL
+                    CHECK(status IN ('passed','failed','error')),
+                strategy TEXT,
+                duration_seconds REAL NOT NULL,
+                repaired INTEGER,
+                expected TEXT,
+                observed TEXT,
+                error TEXT,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute("""
+            INSERT INTO runs (
+                test_name, status, duration_seconds, created_at
+            )
+            VALUES ('Old Test', 'passed', 1.0, '2026-11-01T10:00:00+00:00')
+        """)
+
+    legacy_run = run_history.get_run(1)
+
+    assert legacy_run["test_name"] == "Old Test"
+    assert legacy_run["correlation_id"] is None

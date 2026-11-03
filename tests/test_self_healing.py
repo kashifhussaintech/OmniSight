@@ -182,3 +182,56 @@ def test_failed_recovery_creates_log(page, monkeypatch):
     assert len(recorded_events) == 1
     assert recorded_events[0]["status"] == "failed"
     assert recorded_events[0]["selected_strategy"] is None
+
+def test_recovery_log_includes_traceability_fields(page, monkeypatch):
+    recorded_events = []
+
+    monkeypatch.setattr(
+        "src.self_healing.log_recovery",
+        lambda event: recorded_events.append(event)
+    )
+
+    page.set_content('<button>Submit Order</button>')
+
+    strategies = [
+        ("primary", lambda p: p.locator("#missing-button")),
+        ("role", lambda p: p.get_by_role("button", name="Submit Order"))
+    ]
+
+    find_element_with_fallbacks(
+        page,
+        strategies,
+        enable_logging=True,
+        run_id="test-run-123"
+    )
+
+    assert len(recorded_events) == 1
+    event = recorded_events[0]
+
+    assert event["attempt_id"]
+    assert event["run_id"] == "test-run-123"
+    assert event["stage"] == "locator_selection"
+    assert event["status"] == "success"
+
+
+def test_recovery_attempt_ids_are_unique(page, monkeypatch):
+    recorded_events = []
+
+    monkeypatch.setattr(
+        "src.self_healing.log_recovery",
+        lambda event: recorded_events.append(event)
+    )
+
+    page.set_content('<button>Submit Order</button>')
+
+    strategies = [
+        ("primary", lambda p: p.get_by_role("button", name="Submit Order"))
+    ]
+
+    find_element_with_fallbacks(page, strategies, enable_logging=True)
+    find_element_with_fallbacks(page, strategies, enable_logging=True)
+
+    assert len(recorded_events) == 2
+    assert recorded_events[0]["attempt_id"]
+    assert recorded_events[1]["attempt_id"]
+    assert recorded_events[0]["attempt_id"] != recorded_events[1]["attempt_id"]

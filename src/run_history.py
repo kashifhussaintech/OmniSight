@@ -15,6 +15,7 @@ RECOVERY_COLUMNS = {
     "confidence": "REAL",
     "explanation": "TEXT",
     "repair_reason": "TEXT",
+    "correlation_id": "TEXT",
 }
 
 
@@ -111,9 +112,10 @@ def save_run(result, duration_seconds, error=None):
                 repair_verified,
                 confidence,
                 explanation,
-                repair_reason
+                repair_reason,
+                correlation_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
             str(result.get("test") or "OmniSight Demo"),
             status,
@@ -129,6 +131,7 @@ def save_run(result, duration_seconds, error=None):
             result.get("confidence"),
             result.get("explanation"),
             result.get("repair_reason", result.get("reason")),
+            result.get("correlation_id"),
         ))
 
         return cursor.lastrowid

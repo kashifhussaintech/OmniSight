@@ -29,7 +29,10 @@ def test_recovery_metadata_persists_through_api(tmp_path, monkeypatch):
 
     monkeypatch.setattr(
         "src.browser_service.run_demo_test",
-        lambda: recovery_result,
+        lambda correlation_id: {
+            **recovery_result,
+            "correlation_id": correlation_id,
+        },
     )
 
     response = client.post("/api/tests/run")
@@ -38,7 +41,9 @@ def test_recovery_metadata_persists_through_api(tmp_path, monkeypatch):
 
     result = response.json()
     run_id = result["run_id"]
+    correlation_id = result["correlation_id"]
 
+    assert correlation_id
     assert result["strategy"] == "semantic"
     assert result["healed"] is True
     assert result["repair_verified"] is True
@@ -53,6 +58,7 @@ def test_recovery_metadata_persists_through_api(tmp_path, monkeypatch):
 
     history = history_response.json()
 
+    assert history["correlation_id"] == correlation_id
     assert history["healed"] is True
     assert history["repair_verified"] is True
     assert history["confidence"] == 1.0

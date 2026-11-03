@@ -22,6 +22,7 @@ def click_with_fallbacks(
     page,
     strategies=None,
     semantic_expected=None,
+    correlation_id=None,
 ):
     if strategies is None:
         strategies = [
@@ -51,6 +52,7 @@ def click_with_fallbacks(
                 page,
                 strategies,
                 enable_logging=True,
+                correlation_id=correlation_id,
             )
 
         except RuntimeError as fallback_error:
@@ -63,6 +65,7 @@ def click_with_fallbacks(
                     page,
                     expected=semantic_expected,
                     enable_logging=True,
+                    correlation_id=correlation_id,
                 )
 
                 print(

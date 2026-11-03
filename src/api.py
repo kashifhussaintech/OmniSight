@@ -2,6 +2,7 @@ from src.recovery_recommender import recommend_recovery
 from src.failure_analysis import analyze_failure
 from src.analytics import execution_analytics
 from time import perf_counter
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Query
 
@@ -47,10 +48,11 @@ def project_info():
 def run_automation_test():
     from src.browser_service import run_demo_test
 
+    correlation_id = str(uuid4())
     started = perf_counter()
 
     try:
-        result = run_demo_test()
+        result = run_demo_test(correlation_id=correlation_id)
 
     except Exception as exc:
         duration = round(perf_counter() - started, 3)
@@ -59,6 +61,7 @@ def run_automation_test():
             {
                 "test": "OmniSight Demo",
                 "status": "error",
+                "correlation_id": correlation_id,
             },
             duration,
             error=str(exc),
@@ -68,6 +71,7 @@ def run_automation_test():
 
     duration = round(perf_counter() - started, 3)
 
+    result["correlation_id"] = correlation_id
     run_id = save_run(result, duration)
 
     return {

@@ -1,9 +1,9 @@
-﻿from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright
 
 from src.run_demo import DEMO_FILE, click_with_fallbacks
 
 
-def run_demo_test():
+def run_demo_test(correlation_id):
     if not DEMO_FILE.exists():
         raise FileNotFoundError(f"Demo page not found: {DEMO_FILE}")
 
@@ -14,7 +14,10 @@ def run_demo_test():
             page = browser.new_page()
             page.goto(DEMO_FILE.resolve().as_uri())
 
-            recovery = click_with_fallbacks(page)
+            recovery = click_with_fallbacks(
+                page,
+                correlation_id=correlation_id,
+            )
 
             expected = "Success: demo action completed."
             observed = page.get_by_role("status").inner_text()
@@ -32,6 +35,7 @@ def run_demo_test():
                 "explanation": recovery.get("explanation"),
                 "expected": expected,
                 "observed": observed,
+                "correlation_id": correlation_id,
             }
         finally:
             browser.close()

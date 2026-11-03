@@ -103,3 +103,60 @@ def test_semantic_recovery_executes_verified_safe_repair(page):
     assert result.accepted is True
     assert result.strategy == "semantic"
     assert result.healed is True
+
+
+def test_semantic_recovery_traceability(page, monkeypatch):
+    recorded_events = []
+
+    monkeypatch.setattr(
+        "src.self_healing.log_recovery",
+        lambda event: recorded_events.append(event)
+    )
+
+    page.set_content('<button>Complete Purchase</button>')
+
+    result = find_element_semantically(
+        page,
+        {"role": "button", "name": "Complete Purchase"},
+        enable_logging=True,
+        run_id="semantic-run-001",
+    )
+
+    assert result["attempt_id"]
+    assert result["run_id"] == "semantic-run-001"
+
+    assert len(recorded_events) == 1
+    event = recorded_events[0]
+
+    assert event["attempt_id"] == result["attempt_id"]
+    assert event["run_id"] == "semantic-run-001"
+    assert event["stage"] == "semantic_selection"
+    assert event["status"] == "success"
+
+
+def test_failed_semantic_recovery_traceability(page, monkeypatch):
+    recorded_events = []
+
+    monkeypatch.setattr(
+        "src.self_healing.log_recovery",
+        lambda event: recorded_events.append(event)
+    )
+
+    page.set_content('<button>Delete Account</button>')
+
+    with pytest.raises(RuntimeError):
+        find_element_semantically(
+            page,
+            {"role": "button", "name": "Complete Purchase"},
+            enable_logging=True,
+            run_id="semantic-run-002",
+        )
+
+    assert len(recorded_events) == 1
+    event = recorded_events[0]
+
+    assert event["attempt_id"]
+    assert event["run_id"] == "semantic-run-002"
+    assert event["stage"] == "semantic_selection"
+    assert event["status"] == "failed"
+    assert event["reason"]
