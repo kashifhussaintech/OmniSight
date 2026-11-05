@@ -370,9 +370,14 @@ def diagnose_failure(
         catalog,
     )
 
+    grounded = (
+        validation["valid"]
+        and validation["grounding_status"] == "evidence_references_validated"
+    )
+
     consistency = (
         validate_claim_consistency(parsed_response, catalog)
-        if validation["valid"]
+        if grounded
         else {
             "consistent": False,
             "contradictions": [],
@@ -380,16 +385,26 @@ def diagnose_failure(
         }
     )
 
-    diagnosis_accepted = (
-        validation["valid"] and consistency["consistent"]
-    )
+    diagnosis_accepted = grounded and consistency["consistent"]
 
     rejection_reasons = []
 
     if not validation["valid"]:
-        rejection_reasons.append(validation.get("reason", "AI diagnosis validation failed."))
+        rejection_reasons.append(
+            validation.get("reason", "AI diagnosis validation failed.")
+        )
 
-    if validation["valid"] and not consistency["consistent"]:
+    if validation["grounding_status"] == "insufficient_evidence":
+        rejection_reasons.append(
+            "AI diagnosis rejected: no supporting evidence was cited."
+        )
+
+    if validation["grounding_status"] == "invalid_evidence_references":
+        rejection_reasons.append(
+            validation.get("reason", "AI diagnosis cited invalid evidence.")
+        )
+
+    if grounded and not consistency["consistent"]:
         rejection_reasons.extend(consistency.get("contradictions", []))
 
     return {

@@ -87,6 +87,26 @@ def test_empty_evidence_references_are_not_grounded():
     assert result["grounding_status"] == "insufficient_evidence"
 
 
+
+def test_empty_evidence_diagnosis_is_rejected_with_reason():
+    response = json.loads(valid_response())
+    response["cited_evidence"] = []
+
+    provider = FakeProvider(json.dumps(response))
+
+    result = diagnose_failure(
+        {"status": "failed", "error": "locator not found"},
+        provider=provider,
+    )
+
+    assert result["ai_diagnosis"] is None
+    assert result["rejected_ai_diagnosis"] is not None
+    assert result["validation"]["grounding_status"] == "insufficient_evidence"
+    assert result["consistency_validation"]["root_cause_status"] == "not_evaluated"
+    assert result["rejection_reasons"]
+    assert result["automated_recovery_authorized"] is False
+
+
 def test_provider_failure_is_handled():
     class BrokenProvider:
         def generate(self, **kwargs):
