@@ -14,3 +14,9 @@ screenshots/
 Thumbs.db
 
 .venv311/
+
+# Test coverage artifacts
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml

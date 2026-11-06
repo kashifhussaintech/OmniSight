@@ -1,6 +1,4 @@
-﻿"""Provider-independent local LLM connection for OmniSight."""
-
-import json
+﻿import json
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -68,7 +66,9 @@ class OllamaProvider:
 
         try:
             with urlopen(request, timeout=self.timeout) as response:
-                result = json.loads(response.read().decode("utf-8"))
+                raw_response = response.read()
+                decoded_response = raw_response.decode("utf-8")
+                result = json.loads(decoded_response)
 
         except HTTPError as exc:
             details = exc.read().decode("utf-8", errors="replace")
@@ -81,12 +81,23 @@ class OllamaProvider:
                 f"Could not connect to Ollama: {exc}"
             ) from exc
 
-        except json.JSONDecodeError as exc:
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise LLMProviderError(
-                "Ollama returned an invalid JSON response."
+                "Ollama returned an invalid JSON or UTF-8 response."
             ) from exc
 
-        message = result.get("message", {})
+        if not isinstance(result, dict):
+            raise LLMProviderError(
+                "Ollama returned an invalid response structure."
+            )
+
+        message = result.get("message")
+
+        if not isinstance(message, dict):
+            raise LLMProviderError(
+                "Ollama returned an invalid message structure."
+            )
+
         content = message.get("content")
 
         if not isinstance(content, str) or not content.strip():
